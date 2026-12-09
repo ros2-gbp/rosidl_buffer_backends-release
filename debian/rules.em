@@ -53,11 +53,26 @@ override_dh_auto_test:
 	dh_auto_test || true
 
 override_dh_shlibdeps:
+	# dpkg-shlibdeps has to find every library the binaries need.
+	# libcuda.so.1 belongs to the NVIDIA driver, which a build machine may
+	# not have, so offer it the library CMake linked against under that name.
+	# debian/shlibs.local keeps it out of Depends.
+	mkdir -p .obj-$(DEB_HOST_GNU_TYPE)/cuda_driver && \
+	ln -sf "$$(sed -n 's/^CUDA_cuda_driver_LIBRARY:FILEPATH=//p' .obj-$(DEB_HOST_GNU_TYPE)/CMakeCache.txt)" \
+		.obj-$(DEB_HOST_GNU_TYPE)/cuda_driver/libcuda.so.1
 	# In case we're installing to a non-standard location, look for a setup.sh
 	# in the install tree and source it.  It will set things like
 	# CMAKE_PREFIX_PATH, PKG_CONFIG_PATH, and PYTHONPATH.
 	if [ -f "@(InstallationPrefix)/setup.sh" ]; then . "@(InstallationPrefix)/setup.sh"; fi && \
-	dh_shlibdeps -l$(CURDIR)/debian/@(Package)/@(InstallationPrefix)/lib/:$(CURDIR)/debian/@(Package)/@(InstallationPrefix)/opt/@(Name)/lib/
+	dh_shlibdeps -l$(CURDIR)/.obj-$(DEB_HOST_GNU_TYPE)/cuda_driver:$(CURDIR)/debian/@(Package)/@(InstallationPrefix)/lib/:$(CURDIR)/debian/@(Package)/@(InstallationPrefix)/opt/@(Name)/lib/
+
+override_dh_gencontrol:
+	# The minimum driver version comes from the CUDA toolkit the buildfarm
+	# builds the package with: that is CUDA 13, and 580.65.06 is the first
+	# driver that runs CUDA 13 applications.
+	# Where the driver is not installed through apt, such as in a GPU
+	# container, apt-get install --no-install-recommends skips the driver.
+	dh_gencontrol -- -DRecommends='libcuda.so.1 (>= 580.65.06)'
 
 override_dh_auto_install:
 	# In case we're installing to a non-standard location, look for a setup.sh
