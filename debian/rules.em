@@ -66,14 +66,6 @@ override_dh_shlibdeps:
 	if [ -f "@(InstallationPrefix)/setup.sh" ]; then . "@(InstallationPrefix)/setup.sh"; fi && \
 	dh_shlibdeps -l$(CURDIR)/.obj-$(DEB_HOST_GNU_TYPE)/cuda_driver:$(CURDIR)/debian/@(Package)/@(InstallationPrefix)/lib/:$(CURDIR)/debian/@(Package)/@(InstallationPrefix)/opt/@(Name)/lib/
 
-override_dh_gencontrol:
-	# The minimum driver version comes from the CUDA toolkit the buildfarm
-	# builds the package with: that is CUDA 13, and 580.65.06 is the first
-	# driver that runs CUDA 13 applications.
-	# Where the driver is not installed through apt, such as in a GPU
-	# container, apt-get install --no-install-recommends skips the driver.
-	dh_gencontrol -- -DRecommends='libcuda.so.1 (>= 580.65.06)'
-
 override_dh_auto_install:
 	# In case we're installing to a non-standard location, look for a setup.sh
 	# in the install tree and source it.  It will set things like
