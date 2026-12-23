@@ -1,0 +1,85 @@
+From fe66bd046b2224c9f8afd46176e3c7bd24e8a66a Mon Sep 17 00:00:00 2001
+From: Yuankun Zhu <113960800+yuanknv@users.noreply.github.com>
+Date: Wed, 9 Dec 2026 19:56:57 -0800
+Subject: [PATCH] [lyrical] cuda_buffer: Loosen the dependency on the NVIDIA
+ driver
+
+The package depended on the one driver package installed on the build
+machine, at that version or newer, because dpkg-shlibdeps maps
+libcuda.so.1 to it. Installing the package then replaced a different
+driver on the user's machine, and the build failed when the build
+machine had no driver.
+
+The package no longer depends on a driver package. dpkg-shlibdeps is
+given the library CMake linked against under the name libcuda.so.1,
+and debian/shlibs.local maps it to no dependency.
+
+debian/control.em recommends libcuda.so.1 (>= 580.65.06) instead, the
+virtual package every driver package provides, so any driver that can
+run the package satisfies it. The package is built with CUDA 13, and
+580.65.06 is the first driver that runs CUDA 13 applications. Where
+the driver is not installed through apt, such as in a GPU container,
+apt-get install --no-install-recommends skips it.
+
+Signed-off-by: Yuankun Zhu <113960800+yuanknv@users.noreply.github.com>
+---
+ debian/control.em   | 6 ++++++
+ debian/rules.em     | 9 ++++++++-
+ debian/shlibs.local | 4 ++++
+ 3 files changed, 18 insertions(+), 1 deletion(-)
+ create mode 100644 debian/shlibs.local
+
+diff --git a/debian/control.em b/debian/control.em
+index 6d7b65c..f635cc7 100644
+--- a/debian/control.em
++++ b/debian/control.em
+@@ -9,6 +9,12 @@ Standards-Version: 3.9.2
+ Package: @(Package)
+ Architecture: any
+ Depends: ${shlibs:Depends}, ${misc:Depends}, @(', '.join(Depends))
++# The minimum driver version comes from the CUDA toolkit the buildfarm
++# builds the package with: that is CUDA 13, and 580.65.06 is the first
++# driver that runs CUDA 13 applications.
++# Where the driver is not installed through apt, such as in a GPU
++# container, apt-get install --no-install-recommends skips the driver.
++Recommends: libcuda.so.1 (>= 580.65.06)
+ @[if Conflicts]Conflicts: @(', '.join(Conflicts))@\n@[end if]@
+ @[if Replaces]Replaces: @(', '.join(Replaces))@\n@[end if]@
+ Description: @(Description)
+diff --git a/debian/rules.em b/debian/rules.em
+index a856369..4a75ceb 100755
+--- a/debian/rules.em
++++ b/debian/rules.em
+@@ -53,11 +53,18 @@ override_dh_auto_test:
+ 	dh_auto_test || true
+ 
+ override_dh_shlibdeps:
++	# dpkg-shlibdeps has to find every library the binaries need.
++	# libcuda.so.1 belongs to the NVIDIA driver, which a build machine may
++	# not have, so offer it the library CMake linked against under that name.
++	# debian/shlibs.local keeps it out of Depends.
++	mkdir -p .obj-$(DEB_HOST_GNU_TYPE)/cuda_driver && \
++	ln -sf "$$(sed -n 's/^CUDA_cuda_driver_LIBRARY:FILEPATH=//p' .obj-$(DEB_HOST_GNU_TYPE)/CMakeCache.txt)" \
++		.obj-$(DEB_HOST_GNU_TYPE)/cuda_driver/libcuda.so.1
+ 	# In case we're installing to a non-standard location, look for a setup.sh
+ 	# in the install tree and source it.  It will set things like
+ 	# CMAKE_PREFIX_PATH, PKG_CONFIG_PATH, and PYTHONPATH.
+ 	if [ -f "@(InstallationPrefix)/setup.sh" ]; then . "@(InstallationPrefix)/setup.sh"; fi && \
+-	dh_shlibdeps -l$(CURDIR)/debian/@(Package)/@(InstallationPrefix)/lib/:$(CURDIR)/debian/@(Package)/@(InstallationPrefix)/opt/@(Name)/lib/
++	dh_shlibdeps -l$(CURDIR)/.obj-$(DEB_HOST_GNU_TYPE)/cuda_driver:$(CURDIR)/debian/@(Package)/@(InstallationPrefix)/lib/:$(CURDIR)/debian/@(Package)/@(InstallationPrefix)/opt/@(Name)/lib/
+ 
+ override_dh_auto_install:
+ 	# In case we're installing to a non-standard location, look for a setup.sh
+diff --git a/debian/shlibs.local b/debian/shlibs.local
+new file mode 100644
+index 0000000..c3a47c1
+--- /dev/null
++++ b/debian/shlibs.local
+@@ -0,0 +1,4 @@
++# libcuda.so.1 is part of the NVIDIA driver. Without this entry the package
++# depends on whichever driver package is installed on the build machine.
++# The entry names no dependency: debian/control recommends the driver instead.
++libcuda 1
+-- 
+2.53.0
+
