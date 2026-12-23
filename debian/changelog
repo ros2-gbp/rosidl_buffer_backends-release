@@ -1,0 +1,8 @@
+ros-rolling-qc-buffer-backend (0.1.3-1resolute) resolute; urgency=high
+
+  * Add qualcomm implement for rosidl_buffer_backend (#10 <https://github.com/ros2/rosidl_buffer_backends/issues/10>)
+  * Contributors: Yuankun Zhu, nasongCool
+
+ -- "Na Song" <nasong@qti.qualcomm.com>  Wed, 23 Dec 2026 00:00:00 -0000
+
+
