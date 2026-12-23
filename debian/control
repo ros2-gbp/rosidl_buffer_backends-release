@@ -1,0 +1,12 @@
+Source: ros-lyrical-qc-buffer-backend
+Section: misc
+Priority: optional
+Maintainer: "Na Song" <nasong@qti.qualcomm.com>
+Build-Depends: debhelper (>= 9.0.0), ros-lyrical-ament-cmake-auto, ros-lyrical-ament-lint-auto <!nocheck>, ros-lyrical-ament-lint-common <!nocheck>, ros-lyrical-pluginlib, ros-lyrical-qc-buffer, ros-lyrical-qc-buffer-backend-msgs, ros-lyrical-rcutils, ros-lyrical-rosidl-buffer-backend, ros-lyrical-rosidl-buffer-backend-registry, ros-lyrical-rosidl-runtime-cpp, ros-lyrical-rosidl-typesupport-cpp, ros-lyrical-ros-workspace
+Homepage: https://index.ros.org/p/qc_buffer_backend/#lyrical
+Standards-Version: 3.9.2
+
+Package: ros-lyrical-qc-buffer-backend
+Architecture: any
+Depends: ${shlibs:Depends}, ${misc:Depends}, ros-lyrical-pluginlib, ros-lyrical-qc-buffer, ros-lyrical-qc-buffer-backend-msgs, ros-lyrical-rcutils, ros-lyrical-rosidl-buffer-backend, ros-lyrical-rosidl-buffer-backend-registry, ros-lyrical-rosidl-runtime-cpp, ros-lyrical-rosidl-typesupport-cpp, ros-lyrical-ros-workspace
+Description: Pluginlib backend for ION/dma-buf backed rosidl::Buffer transport on Qualcomm platforms, providing intra-process HTP-CPU zero-copy with CPU fallback otherwise.
