@@ -1,0 +1,12 @@
+Source: ros-rolling-qc-buffer-tutorial
+Section: misc
+Priority: optional
+Maintainer: "Na Song" <nasong@qti.qualcomm.com>
+Build-Depends: debhelper (>= 9.0.0), ros-rolling-ament-cmake, ros-rolling-qc-buffer, ros-rolling-rclcpp, ros-rolling-rclcpp-components, ros-rolling-rosidl-runtime-cpp, ros-rolling-sensor-msgs, ros-rolling-ros-workspace
+Homepage: https://index.ros.org/p/qc_buffer_tutorial/#rolling
+Standards-Version: 3.9.2
+
+Package: ros-rolling-qc-buffer-tutorial
+Architecture: any
+Depends: ${shlibs:Depends}, ${misc:Depends}, ros-rolling-qc-buffer, ros-rolling-qc-buffer-backend, ros-rolling-rclcpp, ros-rolling-rclcpp-components, ros-rolling-rosidl-runtime-cpp, ros-rolling-sensor-msgs, ros-rolling-ros-workspace
+Description: Minimal publisher/subscriber tutorial for qc_buffer_backend intra-process HTP-CPU zero-copy.
