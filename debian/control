@@ -1,0 +1,12 @@
+Source: ros-rolling-torch-conversions-py-cpu
+Section: misc
+Priority: optional
+Maintainer: "Yuankun Zhu" <yuankunz@nvidia.com>
+Build-Depends: debhelper (>= 9.0.0), python3-pytest <!nocheck>, ros-rolling-ament-cmake, ros-rolling-ament-cmake-pytest <!nocheck>, ros-rolling-ament-cmake-python, ros-rolling-ament-cmake-ros <!nocheck>, ros-rolling-ament-lint-auto <!nocheck>, ros-rolling-ament-lint-common <!nocheck>, ros-rolling-launch-ros <!nocheck>, ros-rolling-launch-testing <!nocheck>, ros-rolling-launch-testing-ament-cmake <!nocheck>, ros-rolling-rclpy <!nocheck>, ros-rolling-rmw-fastrtps-cpp <!nocheck>, ros-rolling-ros-workspace
+Homepage: https://index.ros.org/p/torch_conversions_py_cpu/#rolling
+Standards-Version: 3.9.2
+
+Package: ros-rolling-torch-conversions-py-cpu
+Architecture: any
+Depends: ${shlibs:Depends}, ${misc:Depends}, ros-rolling-torch-conversions-py, ros-rolling-ros-workspace
+Description: CPU conversion plugin for Python Torch tensor messages.
