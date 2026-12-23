@@ -1,8 +1,7 @@
-From a58c39e70247b7aa7a21dd0bfe4377905f0fb010 Mon Sep 17 00:00:00 2001
+From df83e5729ff01504bb2ef24df07c6e4c755b59b4 Mon Sep 17 00:00:00 2001
 From: Yuankun Zhu <113960800+yuanknv@users.noreply.github.com>
 Date: Wed, 9 Dec 2026 19:55:04 -0800
-Subject: [PATCH] [rolling] cuda_buffer: Loosen the dependency on the NVIDIA
- driver
+Subject: [PATCH] cuda_buffer: Loosen the dependency on the NVIDIA driver
 
 Loosen the dependency on the NVIDIA driver
 
