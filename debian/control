@@ -1,0 +1,12 @@
+Source: ros-rolling-python3-torch-cuda-vendor
+Section: misc
+Priority: optional
+Maintainer: "Yuankun Zhu" <yuankunz@nvidia.com>
+Build-Depends: debhelper (>= 9.0.0), binutils-dev, cuda-toolkit, python3-pip, ros-rolling-ament-cmake, ros-rolling-ament-cmake-python, ros-rolling-ament-cmake-xmllint <!nocheck>, ros-rolling-ament-lint-auto <!nocheck>, ros-rolling-ament-lint-common <!nocheck>, ros-rolling-python3-torch-vendor, ros-rolling-ros-workspace
+Homepage: https://index.ros.org/p/python3_torch_cuda_vendor/#rolling
+Standards-Version: 3.9.2
+
+Package: ros-rolling-python3-torch-cuda-vendor
+Architecture: any
+Depends: ${shlibs:Depends}, ${misc:Depends}, cuda-toolkit, python3-dev, ros-rolling-python3-torch-vendor, ros-rolling-ros-workspace
+Description: Vendor package for the CUDA Python Torch distribution.
