@@ -1,1 +1,1 @@
-{"base": "d7a0b7a", "parent": "debian/rolling/libtorch_vendor", "previous": "d5abd53", "trim": "", "trimbase": ""}
+{"base": "dc59479", "parent": "debian/rolling/libtorch_vendor", "previous": "d38eccc", "trim": "", "trimbase": ""}
