@@ -1,0 +1,12 @@
+Source: ros-rolling-python3-torch-vendor
+Section: misc
+Priority: optional
+Maintainer: "Yuankun Zhu" <yuankunz@nvidia.com>
+Build-Depends: debhelper (>= 9.0.0), binutils-dev, python3-pip, python3-setuptools (>= 77.0.3), ros-rolling-ament-cmake, ros-rolling-ament-cmake-python, ros-rolling-ament-cmake-xmllint <!nocheck>, ros-rolling-ament-lint-auto <!nocheck>, ros-rolling-ament-lint-common <!nocheck>, ros-rolling-ros-workspace
+Homepage: https://index.ros.org/p/python3_torch_vendor/#rolling
+Standards-Version: 3.9.2
+
+Package: ros-rolling-python3-torch-vendor
+Architecture: any
+Depends: ${shlibs:Depends}, ${misc:Depends}, python3-dev, python3-setuptools (>= 77.0.3), ros-rolling-ros-workspace
+Description: Official CPU Python Torch provider for Python Torch conversions.
