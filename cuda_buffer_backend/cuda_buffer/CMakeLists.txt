@@ -15,29 +15,16 @@ find_package(cuda_buffer_backend_msgs REQUIRED)
 find_package(rmw REQUIRED)
 find_package(rcutils REQUIRED)
 
-# Workaround for CMake's FindCUDAToolkit on Ubuntu's split nvidia-cuda-dev
-# layout in the bloom build pipeline. Pre-populate the cache variable to
-# skip the broken auto-detection.
-# Related: https://bugs.debian.org/cgi-bin/bugreport.cgi?bug=995122
-find_path(_CUDA_RUNTIME_DIR
-  NAMES cuda_runtime.h
-  HINTS
-    ENV CUDA_HOME
-    ENV CUDA_PATH
-    /usr/local/cuda/include
-    /usr/include
-)
-if(_CUDA_RUNTIME_DIR AND NOT DEFINED CUDAToolkit_INCLUDE_DIRECTORIES)
-  set(CUDAToolkit_INCLUDE_DIRECTORIES "${_CUDA_RUNTIME_DIR}" CACHE PATH
-    "CUDA include dir (FindCUDAToolkit nvidia-cuda-dev workaround)")
-endif()
 find_package(CUDAToolkit REQUIRED)
+message(STATUS "${PROJECT_NAME}: CUDA ${CUDAToolkit_VERSION} from ${CUDAToolkit_BIN_DIR}")
 
 add_library(${PROJECT_NAME} SHARED
   src/cuda_buffer.cpp
+  src/cuda_buffer_impl.cpp
   src/cuda_buffer_ipc_manager.cpp
   src/cuda_memory_pool.cpp
   src/host_endpoint_manager.cpp
+  src/vmm_buffer.cpp
 )
 
 target_include_directories(${PROJECT_NAME} PUBLIC
@@ -82,6 +69,13 @@ if(BUILD_TESTING)
   ament_lint_auto_find_test_dependencies()
 
   find_package(ament_cmake_gtest REQUIRED)
+
+  ament_add_gtest(test_ipc_dispatcher_lifetime
+    test/test_ipc_dispatcher_lifetime.cpp
+  )
+  if(TARGET test_ipc_dispatcher_lifetime)
+    target_link_libraries(test_ipc_dispatcher_lifetime ${PROJECT_NAME})
+  endif()
 
   ament_add_gtest(test_cuda_buffer
     test/test_cuda_buffer.cpp
