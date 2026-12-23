@@ -19,12 +19,14 @@
 
 #include <algorithm>
 #include <memory>
+#include <stdexcept>
 #include <string>
 #include <utility>
 
 #include "cuda_buffer/cuda_buffer.hpp"
 #include "cuda_buffer/cuda_error.hpp"
 #include "cuda_buffer/cuda_memory_pool.hpp"
+#include "cuda_buffer/visibility_control.h"
 #include "rosidl_buffer/buffer.hpp"
 #include "rosidl_buffer/buffer_impl_base.hpp"
 #include "rosidl_buffer/cpu_buffer_impl.hpp"
@@ -33,7 +35,7 @@ namespace cuda_buffer_backend
 {
 
 // Process-wide stream for internal ops (clone, to_cpu, resize).
-// Intentionally leaked; destroyed by cudaDeviceReset in ~CudaMemoryPool.
+// Intentionally leaked; the CUDA driver releases it at process exit.
 inline cudaStream_t get_internal_stream()
 {
   static cudaStream_t s = [] {
@@ -51,23 +53,31 @@ inline cudaStream_t get_internal_stream()
   return s;
 }
 
+/// \brief rosidl buffer implementation for CUDA device memory.
+///
+/// CudaBufferImpl is the typed, rosidl-facing view of a CudaBuffer. It is the
+/// same class for every storage kind: where the device memory comes from is
+/// decided by the CudaBuffer it owns.
 template<typename T>
 class CudaBufferImpl : public rosidl::BufferImplBase<T>
 {
 public:
   CudaBufferImpl()
-  : size_(0) {}
+  : size_(0), cuda_buffer_(CudaBuffer::allocate(0)) {}
 
   explicit CudaBufferImpl(size_t size)
-  : size_(size)
+  : size_(size), cuda_buffer_(CudaBuffer::allocate(size * sizeof(T))) {}
+
+  /// \brief Adopt existing storage, for example a buffer imported from another process.
+  /// \throws std::invalid_argument if \p buffer is null. Use the default
+  /// constructor for an empty CudaBufferImpl.
+  explicit CudaBufferImpl(std::unique_ptr<CudaBuffer> buffer, size_t size)
+  : size_(size), cuda_buffer_(std::move(buffer))
   {
-    if (size_ > 0) {
-      allocate_buffer(size_);
+    if (!cuda_buffer_) {
+      throw std::invalid_argument("CudaBufferImpl: cannot adopt a null CudaBuffer");
     }
   }
-
-  explicit CudaBufferImpl(CudaBuffer && buffer, size_t size)
-  : size_(size), cuda_buffer_(std::move(buffer)) {}
 
   ~CudaBufferImpl() = default;
 
@@ -80,6 +90,13 @@ public:
 
   size_t size() const override {return size_;}
 
+  /// \brief Resize to \p n elements, keeping the leading elements that fit.
+  /// \details Replaces the underlying CudaBuffer unless \p n equals the current
+  /// size. That invalidates the reference returned by get_cuda_buffer(), in the
+  /// same way that resizing a std::vector invalidates its iterators.
+  /// ReadHandles and WriteHandles obtained before stay valid, since they share
+  /// ownership of the replaced CudaBuffer, but they refer to that storage, not
+  /// to the new one.
   void resize(size_t n)
   {
     if (n == size_) {
@@ -91,14 +108,13 @@ public:
       return;
     }
 
-    CudaBuffer new_buffer;
-    allocate_buffer_internal(new_buffer, n);
+    std::shared_ptr<CudaBuffer> new_buffer = CudaBuffer::allocate(n * sizeof(T));
 
-    if (size_ > 0 && cuda_buffer_.size() > 0) {
+    if (size_ > 0 && cuda_buffer_->size() > 0) {
       cudaStream_t s = stream_ ? stream_ : get_internal_stream();
       size_t copy_size = std::min(n, size_) * sizeof(T);
-      ReadHandle rh = cuda_buffer_.get_read_handle(s);
-      WriteHandle wh = new_buffer.get_write_handle(s);
+      ReadHandle rh = cuda_buffer_->get_read_handle(s);
+      WriteHandle wh = new_buffer->get_write_handle(s);
       CUDA_CHECK(cudaMemcpyAsync(
         wh.get_ptr(), rh.get_ptr(),
         copy_size, cudaMemcpyDeviceToDevice, s));
@@ -108,9 +124,13 @@ public:
     size_ = n;
   }
 
+  /// \brief Release the storage and become empty.
+  /// \details Invalidates the reference returned by get_cuda_buffer(), as
+  /// resize() does. Outstanding handles keep the released storage alive until
+  /// they are released.
   void clear()
   {
-    cuda_buffer_ = CudaBuffer();
+    cuda_buffer_ = CudaBuffer::allocate(0);
     size_ = 0;
   }
 
@@ -119,9 +139,9 @@ public:
     auto cpu = std::make_unique<rosidl::CpuBufferImpl<T>>();
     cpu->get_storage().resize(size_);
 
-    if (size_ > 0 && cuda_buffer_.size() > 0) {
+    if (size_ > 0 && cuda_buffer_->size() > 0) {
       cudaStream_t s = stream_ ? stream_ : get_internal_stream();
-      ReadHandle rh = cuda_buffer_.get_read_handle(s);
+      ReadHandle rh = cuda_buffer_->get_read_handle(s);
       CUDA_CHECK(cudaMemcpyAsync(
         cpu->get_storage().data(), rh.get_ptr(),
         size_ * sizeof(T), cudaMemcpyDeviceToHost, s));
@@ -135,10 +155,10 @@ public:
   {
     auto copy = std::make_unique<CudaBufferImpl<T>>(size_);
 
-    if (size_ > 0 && cuda_buffer_.size() > 0) {
+    if (size_ > 0 && cuda_buffer_->size() > 0) {
       cudaStream_t s = stream_ ? stream_ : get_internal_stream();
-      ReadHandle rh = cuda_buffer_.get_read_handle(s);
-      WriteHandle wh = copy->cuda_buffer_.get_write_handle(s);
+      ReadHandle rh = cuda_buffer_->get_read_handle(s);
+      WriteHandle wh = copy->cuda_buffer_->get_write_handle(s);
       CUDA_CHECK(cudaMemcpyAsync(
         wh.get_ptr(), rh.get_ptr(),
         size_ * sizeof(T), cudaMemcpyDeviceToDevice, s));
@@ -147,69 +167,40 @@ public:
     return copy;
   }
 
-  CudaBuffer & get_cuda_buffer() {return cuda_buffer_;}
-  const CudaBuffer & get_cuda_buffer() const {return cuda_buffer_;}
+  CudaBuffer & get_cuda_buffer() {return *cuda_buffer_;}
+  const CudaBuffer & get_cuda_buffer() const {return *cuda_buffer_;}
 
   void set_stream(cudaStream_t stream) {stream_ = stream;}
   cudaStream_t get_stream() const {return stream_;}
-  int get_device_id() const {return cuda_buffer_.get_device_id();}
+  int get_device_id() const {return cuda_buffer_->get_device_id();}
 
   static std::shared_ptr<CudaMemoryPool> get_or_create_global_pool()
   {
-    static std::shared_ptr<CudaMemoryPool> global_pool = [] {
-        auto pool = std::make_shared<CudaMemoryPool>();
-        const CUresult r = pool->create();
-        if (r != CUDA_SUCCESS) {
-          throw CudaError(__FILE__, __LINE__, "CudaMemoryPool::create", r);
-        }
-        return pool;
-      }();
-    return global_pool;
+    return cuda_buffer_backend::get_or_create_global_pool();
   }
 
   static bool is_pool_ipc_capable()
   {
-    auto pool = get_or_create_global_pool();
-    return pool && pool->is_ipc_capable();
+    // With no usable CUDA device the pool cannot be created. That is "not IPC
+    // capable", not an error: callers run inside C-linkage RMW entry points.
+    try {
+      auto pool = get_or_create_global_pool();
+      return pool && pool->is_ipc_capable();
+    } catch (const CudaError & e) {
+      // The pool is retried on every call, so report the cause once only.
+      RCUTILS_LOG_WARN_ONCE_NAMED(
+        "cuda_buffer_backend",
+        "CUDA memory pool unavailable, CUDA IPC disabled: %s", e.what());
+      return false;
+    }
   }
 
 private:
-  void allocate_buffer(size_t n)
-  {
-    allocate_buffer_internal(cuda_buffer_, n);
-  }
-
-  void allocate_buffer_internal(CudaBuffer & buffer, size_t n)
-  {
-    auto pool = get_or_create_global_pool();
-    size_t byte_size = n * sizeof(T);
-
-    VmmBlock * block = pool->allocate(byte_size);
-
-    cudaEvent_t ev = nullptr;
-    cudaError_t ev_err = cudaEventCreateWithFlags(&ev, CUDA_BUFFER_EVENT_FLAGS);
-    if (ev_err != cudaSuccess) {
-      (void)cudaGetLastError();
-      ev_err = cudaEventCreateWithFlags(&ev, cudaEventDisableTiming);
-      if (ev_err != cudaSuccess) {
-        ev = nullptr;
-        (void)cudaGetLastError();
-        RCUTILS_LOG_WARN_NAMED("cuda_buffer_backend",
-          "Failed to create CUDA event; stream ordering disabled for this buffer");
-      }
-    }
-
-    buffer = CudaBuffer(
-      reinterpret_cast<void *>(block->va), byte_size, pool->get_device_id(),
-      pool->deleter(block));
-
-    if (ev) {
-      buffer.set_write_event(ev, true);
-    }
-  }
-
   size_t size_;
-  CudaBuffer cuda_buffer_;
+  /// Never null; an empty buffer stands in when there is no storage. Shared
+  /// with the handles acquired from it, so that resize() and clear() can
+  /// replace it while handles are outstanding.
+  std::shared_ptr<CudaBuffer> cuda_buffer_;
   cudaStream_t stream_{nullptr};
 };
 
