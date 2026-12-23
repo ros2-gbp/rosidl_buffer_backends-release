@@ -1,0 +1,58 @@
+From 9a8c4f4fcfe4668f21034c4db04f89b04ab79ef1 Mon Sep 17 00:00:00 2001
+From: Yuankun Zhu <113960800+yuanknv@users.noreply.github.com>
+Date: Tue, 22 Dec 2026 17:15:21 -0800
+Subject: [PATCH] [lyrical] libtorch_cuda_vendor: Loosen the dependency on the
+ NVIDIA driver
+
+The package ships PyTorch's libcaffe2_nvrtc.so, which links libcuda.so.1
+from the NVIDIA driver. The build failed when the build machine had no
+driver, because dpkg-shlibdeps could not find that library.
+
+dpkg-shlibdeps is given the CUDA toolkit's stub library under the name
+libcuda.so.1, and debian/shlibs.local maps it to no dependency, so the
+package does not depend on a driver package.
+
+Signed-off-by: Yuankun Zhu <113960800+yuanknv@users.noreply.github.com>
+---
+ debian/rules.em     | 9 ++++++++-
+ debian/shlibs.local | 4 ++++
+ 2 files changed, 12 insertions(+), 1 deletion(-)
+ create mode 100644 debian/shlibs.local
+
+diff --git a/debian/rules.em b/debian/rules.em
+index a856369..46163ce 100755
+--- a/debian/rules.em
++++ b/debian/rules.em
+@@ -53,11 +53,18 @@ override_dh_auto_test:
+ 	dh_auto_test || true
+ 
+ override_dh_shlibdeps:
++	# dpkg-shlibdeps has to find every library the binaries need.
++	# libcuda.so.1 belongs to the NVIDIA driver, which a build machine may
++	# not have, so offer it the library CMake found under that name.
++	# debian/shlibs.local keeps it out of Depends.
++	mkdir -p .obj-$(DEB_HOST_GNU_TYPE)/cuda_driver && \
++	ln -sf "$$(sed -n 's/^CUDA_cuda_driver_LIBRARY:FILEPATH=//p' .obj-$(DEB_HOST_GNU_TYPE)/CMakeCache.txt)" \
++		.obj-$(DEB_HOST_GNU_TYPE)/cuda_driver/libcuda.so.1
+ 	# In case we're installing to a non-standard location, look for a setup.sh
+ 	# in the install tree and source it.  It will set things like
+ 	# CMAKE_PREFIX_PATH, PKG_CONFIG_PATH, and PYTHONPATH.
+ 	if [ -f "@(InstallationPrefix)/setup.sh" ]; then . "@(InstallationPrefix)/setup.sh"; fi && \
+-	dh_shlibdeps -l$(CURDIR)/debian/@(Package)/@(InstallationPrefix)/lib/:$(CURDIR)/debian/@(Package)/@(InstallationPrefix)/opt/@(Name)/lib/
++	dh_shlibdeps -l$(CURDIR)/.obj-$(DEB_HOST_GNU_TYPE)/cuda_driver:$(CURDIR)/debian/@(Package)/@(InstallationPrefix)/lib/:$(CURDIR)/debian/@(Package)/@(InstallationPrefix)/opt/@(Name)/lib/
+ 
+ override_dh_auto_install:
+ 	# In case we're installing to a non-standard location, look for a setup.sh
+diff --git a/debian/shlibs.local b/debian/shlibs.local
+new file mode 100644
+index 0000000..6c8c331
+--- /dev/null
++++ b/debian/shlibs.local
+@@ -0,0 +1,4 @@
++# libcuda.so.1 is part of the NVIDIA driver. Without this entry the package
++# depends on whichever driver package is installed on the build machine.
++# The entry names no dependency, so the package does not install a driver.
++libcuda 1
+-- 
+2.53.0
+
