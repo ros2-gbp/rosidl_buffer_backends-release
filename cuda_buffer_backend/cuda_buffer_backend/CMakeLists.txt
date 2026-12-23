@@ -12,23 +12,8 @@ endif()
 find_package(ament_cmake_auto REQUIRED)
 ament_auto_find_build_dependencies()
 
-# Workaround for CMake's FindCUDAToolkit on Ubuntu's split nvidia-cuda-dev
-# layout in the bloom build pipeline. Pre-populate the cache variable to
-# skip the broken auto-detection.
-# Related: https://bugs.debian.org/cgi-bin/bugreport.cgi?bug=995122
-find_path(_CUDA_RUNTIME_DIR
-  NAMES cuda_runtime.h
-  HINTS
-    ENV CUDA_HOME
-    ENV CUDA_PATH
-    /usr/local/cuda/include
-    /usr/include
-)
-if(_CUDA_RUNTIME_DIR AND NOT DEFINED CUDAToolkit_INCLUDE_DIRECTORIES)
-  set(CUDAToolkit_INCLUDE_DIRECTORIES "${_CUDA_RUNTIME_DIR}" CACHE PATH
-    "CUDA include dir (FindCUDAToolkit nvidia-cuda-dev workaround)")
-endif()
 find_package(CUDAToolkit REQUIRED)
+message(STATUS "${PROJECT_NAME}: CUDA ${CUDAToolkit_VERSION} from ${CUDAToolkit_BIN_DIR}")
 
 ament_auto_add_library(${PROJECT_NAME} SHARED
   src/cuda_buffer_backend_plugin.cpp
@@ -52,9 +37,7 @@ target_link_libraries(${PROJECT_NAME}
   CUDA::cuda_driver
 )
 
-# The plugin is dlopen'd by pluginlib at runtime; its install RPATH needs the
-# CUDA toolkit library directory so libcudart.so.<abi> can be resolved without
-# relying on the caller's LD_LIBRARY_PATH.
+# The install RPATH includes the CUDA runtime library directory.
 set_target_properties(${PROJECT_NAME} PROPERTIES
   INSTALL_RPATH_USE_LINK_PATH TRUE
 )
@@ -100,6 +83,24 @@ if(BUILD_TESTING)
   )
   rclcpp_components_register_nodes(cuda_image_publisher_component
     "CudaImagePublisher")
+
+  ament_auto_add_library(cuda_image_dso_publisher_component SHARED
+    test/src/cuda_image_dso_publisher_node.cpp
+  )
+  set_target_properties(cuda_image_dso_publisher_component PROPERTIES
+    CXX_VISIBILITY_PRESET hidden
+    VISIBILITY_INLINES_HIDDEN YES
+  )
+  target_link_libraries(cuda_image_dso_publisher_component
+    cuda_buffer::cuda_buffer
+    CUDA::cudart
+    rclcpp::rclcpp
+    rclcpp_components::component
+    ${sensor_msgs_TARGETS}
+    rosidl_runtime_cpp::rosidl_runtime_cpp
+  )
+  rclcpp_components_register_nodes(cuda_image_dso_publisher_component
+    "CudaImageDsoPublisher")
 
   ament_auto_add_library(cuda_image_subscriber_component SHARED
     test/src/cuda_image_subscriber_node.cpp
@@ -148,6 +149,11 @@ if(BUILD_TESTING)
 
   add_launch_test(test/test_cuda_image_multiprocess_fastrtps_launch.py
     TARGET test_cuda_image_multiprocess_fastrtps_launch
+    TIMEOUT 45
+  )
+
+  add_launch_test(test/test_cuda_image_pool_dso_fastrtps_launch.py
+    TARGET test_cuda_image_pool_dso_fastrtps_launch
     TIMEOUT 45
   )
 
