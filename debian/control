@@ -1,0 +1,12 @@
+Source: ros-lyrical-python3-torch-vendor
+Section: misc
+Priority: optional
+Maintainer: "Yuankun Zhu" <yuankunz@nvidia.com>
+Build-Depends: debhelper (>= 9.0.0), binutils-dev, python3-pip, python3-setuptools (>= 77.0.3), ros-lyrical-ament-cmake, ros-lyrical-ament-cmake-python, ros-lyrical-ament-cmake-xmllint <!nocheck>, ros-lyrical-ament-lint-auto <!nocheck>, ros-lyrical-ament-lint-common <!nocheck>, ros-lyrical-ros-workspace
+Homepage: https://index.ros.org/p/python3_torch_vendor/#lyrical
+Standards-Version: 3.9.2
+
+Package: ros-lyrical-python3-torch-vendor
+Architecture: any
+Depends: ${shlibs:Depends}, ${misc:Depends}, python3-dev, python3-setuptools (>= 77.0.3), ros-lyrical-ros-workspace
+Description: Official CPU Python Torch provider for Python Torch conversions.
