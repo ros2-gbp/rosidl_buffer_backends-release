@@ -1,8 +1,7 @@
-From fe66bd046b2224c9f8afd46176e3c7bd24e8a66a Mon Sep 17 00:00:00 2001
+From 9d7eea535cc8e6eaf471d46cc495a97562247490 Mon Sep 17 00:00:00 2001
 From: Yuankun Zhu <113960800+yuanknv@users.noreply.github.com>
 Date: Wed, 9 Dec 2026 19:56:57 -0800
-Subject: [PATCH] [lyrical] cuda_buffer: Loosen the dependency on the NVIDIA
- driver
+Subject: [PATCH] cuda_buffer: Loosen the dependency on the NVIDIA driver
 
 The package depended on the one driver package installed on the build
 machine, at that version or newer, because dpkg-shlibdeps maps
