@@ -1,0 +1,12 @@
+Source: ros-lyrical-executorch-cuda-vendor
+Section: misc
+Priority: optional
+Maintainer: "Anthony Shoumikhin" <anthony@shoumikh.in>
+Build-Depends: debhelper (>= 9.0.0), binutils-dev, cuda-toolkit, ros-lyrical-ament-cmake, ros-lyrical-ament-lint-auto <!nocheck>, ros-lyrical-ament-lint-common <!nocheck>, ros-lyrical-executorch-vendor, ros-lyrical-ros-workspace
+Homepage: https://index.ros.org/p/executorch_cuda_vendor/#lyrical
+Standards-Version: 3.9.2
+
+Package: ros-lyrical-executorch-cuda-vendor
+Architecture: any
+Depends: ${shlibs:Depends}, ${misc:Depends}, cuda-toolkit, ros-lyrical-executorch-vendor, ros-lyrical-ros-workspace
+Description: ExecuTorch 1.6 C++ runtime with its CUDA backend, reused from an installed wheel or taken from the pinned PyPI wheel.
